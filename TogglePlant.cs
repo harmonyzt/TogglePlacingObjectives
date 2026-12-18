@@ -2,6 +2,8 @@ using System;
 using EFT;
 using EFT.Interactive;
 using EFT.Quests;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
 
 namespace TogglePlacingObjectives;
 
@@ -11,16 +13,12 @@ internal static class TogglePlant
     private static bool _suppressReleaseCancel;
     private static bool _forceCancel;
 
-    internal static bool IsArmed => _activeState != null && IsLocalPlantState(_activeState);
+    internal static bool IsArmed => IsUsable(_activeState) && IsLocalPlantState(_activeState!);
 
-    internal static bool IsActive(PlantPlayerState state)
-        => state != null && ReferenceEquals(_activeState, state) && IsLocalPlantState(state);
+    internal static bool IsActive(PlantPlayerState state) => IsUsable(state) && IsUsable(_activeState) && SameObject(_activeState!, state) && IsLocalPlantState(state);
 
-    internal static bool IsActiveFor(Player player)
-        => player != null
-           && _activeState != null
-           && ReferenceEquals(player.MovementContext, _activeState.MovementContext)
-           && player.CurrentState is PlantPlayerState;
+    internal static bool IsActiveFor(Player player) =>
+        player != null && IsUsable(_activeState) && SameObject(player.MovementContext, _activeState!.MovementContext) && player.CurrentState?.TryCast<PlantPlayerState>() != null;
 
     internal static void Arm(IdlePlayerState idleState, bool multitool, float plantTime)
     {
@@ -30,12 +28,13 @@ internal static class TogglePlant
         }
 
         Player player = GamePlayerOwner.MyPlayer;
-        if (player == null || !ReferenceEquals(player.MovementContext, idleState.MovementContext))
+        if (player == null || !SameObject(player.MovementContext, idleState.MovementContext))
         {
             return;
         }
 
-        if (player.CurrentState is not PlantPlayerState plantState)
+        PlantPlayerState? plantState = player.CurrentState?.TryCast<PlantPlayerState>();
+        if (plantState == null)
         {
             return;
         }
@@ -58,13 +57,12 @@ internal static class TogglePlant
         _suppressReleaseCancel = false;
         _forceCancel = false;
 
-        Plugin.Log.LogDebug(
-            $"Armed toggle plant: zone={zone.Id}, time={condition.plantTime:0.##}s, multitool={multitool}.");
+        Plugin.LogSource.LogDebug($"Armed toggle plant: zone={zone.Id}, time={condition.plantTime:0.##}s, multitool={multitool}, requestedTime={plantTime:0.##}s.");
     }
 
     internal static void Disarm(PlantPlayerState state)
     {
-        if (!ReferenceEquals(_activeState, state))
+        if (!SameObject(_activeState, state))
         {
             return;
         }
@@ -75,8 +73,7 @@ internal static class TogglePlant
     }
 
     // True while the key release cancel must be ignored
-    internal static bool ShouldSuppressCancel(PlantPlayerState state)
-        => IsActive(state) && _suppressReleaseCancel && !_forceCancel;
+    internal static bool ShouldSuppressCancel(PlantPlayerState state) => IsActive(state) && _suppressReleaseCancel && !_forceCancel;
 
     internal static void BeginReleaseCancelWindow() => _suppressReleaseCancel = true;
 
@@ -85,7 +82,7 @@ internal static class TogglePlant
     internal static void CancelActive()
     {
         PlantPlayerState? state = _activeState;
-        if (state == null || !IsActive(state))
+        if (!IsUsable(state) || !IsActive(state!))
         {
             return;
         }
@@ -93,7 +90,7 @@ internal static class TogglePlant
         _forceCancel = true;
         try
         {
-            state.Cancel();
+            state!.Cancel();
         }
         finally
         {
@@ -104,7 +101,8 @@ internal static class TogglePlant
 
     private static ConditionLeaveItemAtLocation? FindLeaveItemCondition(Player player, string zoneId)
     {
-        QuestBook? quests = player.QuestController != null ? player.QuestController.Quests : null;
+        QuestController? controller = player.QuestController;
+        QuestBook? quests = controller != null ? controller.Quests : null;
         if (quests == null)
         {
             return null;
@@ -112,8 +110,9 @@ internal static class TogglePlant
 
         foreach (ConditionProgressChecker handler in quests.GetConditionHandlersByZone<ConditionZone>(zoneId))
         {
-            if (handler.CurrentValue < handler.Condition.value
-                && handler.Condition is ConditionLeaveItemAtLocation leaveItem)
+            Condition? condition = handler.Condition;
+            ConditionLeaveItemAtLocation? leaveItem = condition?.TryCast<ConditionLeaveItemAtLocation>();
+            if (leaveItem != null && handler.CurrentValue < condition!.value)
             {
                 return leaveItem;
             }
@@ -125,8 +124,24 @@ internal static class TogglePlant
     private static bool IsLocalPlantState(PlantPlayerState state)
     {
         Player player = GamePlayerOwner.MyPlayer;
-        return player != null
-               && ReferenceEquals(player.MovementContext, state.MovementContext)
-               && player.CurrentState is PlantPlayerState;
+        if (player == null)
+        {
+            return false;
+        }
+
+        PlantPlayerState? current = player.CurrentState?.TryCast<PlantPlayerState>();
+        return current != null && SameObject(current, state) && SameObject(player.MovementContext, state.MovementContext);
+    }
+
+    private static bool IsUsable(Il2CppObjectBase? obj) => obj is not null && !obj.WasCollected;
+
+    private static bool SameObject(Il2CppObjectBase? a, Il2CppObjectBase? b)
+    {
+        if (a is null || b is null)
+        {
+            return false;
+        }
+
+        return !a.WasCollected && !b.WasCollected && a.Pointer == b.Pointer;
     }
 }

@@ -2,6 +2,7 @@ using EFT;
 using EFT.InputSystem;
 using EFT.UI;
 using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace TogglePlacingObjectives.Patches;
@@ -10,21 +11,21 @@ namespace TogglePlacingObjectives.Patches;
 internal static class GamePlayerOwnerTranslatePatch
 {
     [HarmonyPrefix]
-    private static bool Prefix(GamePlayerOwner __instance, ECommand command, ref InputNode.ETranslateResult __result)
+    private static bool Prefix(GamePlayerOwner __instance, ECommand __0, ref InputNode.ETranslateResult __result)
     {
         if (!TogglePlant.IsActiveFor(__instance.Player))
         {
             return true;
         }
 
-        if (command == ECommand.BeginInteracting)
+        if (__0 == ECommand.BeginInteracting)
         {
             TogglePlant.CancelActive();
             __result = InputNode.ETranslateResult.BlockAll;
             return false;
         }
 
-        if (command == ECommand.EndInteracting)
+        if (__0 == ECommand.EndInteracting)
         {
             TogglePlant.BeginReleaseCancelWindow();
         }
@@ -33,9 +34,9 @@ internal static class GamePlayerOwnerTranslatePatch
     }
 
     [HarmonyPostfix]
-    private static void Postfix(ECommand command)
+    private static void Postfix(ECommand __0)
     {
-        if (command == ECommand.EndInteracting)
+        if (__0 == ECommand.EndInteracting)
         {
             TogglePlant.EndReleaseCancelWindow();
         }
@@ -46,9 +47,9 @@ internal static class GamePlayerOwnerTranslatePatch
 internal static class ActionPanelTranslatePatch
 {
     [HarmonyPrefix]
-    private static bool Prefix(ECommand command, ref InputNode.ETranslateResult __result)
+    private static bool Prefix(ECommand __0, ref InputNode.ETranslateResult __result)
     {
-        if (command != ECommand.BeginInteracting || !TogglePlant.IsArmed)
+        if (__0 != ECommand.BeginInteracting || !TogglePlant.IsArmed)
         {
             return true;
         }
@@ -63,21 +64,21 @@ internal static class ActionPanelTranslatePatch
 internal static class MoveInputTranslatorCommandPatch
 {
     [HarmonyPrefix]
-    private static bool Prefix(MoveInputTranslator __instance, ECommand command, ref InputNode.ETranslateResult __result)
+    private static bool Prefix(MoveInputTranslator __instance, ECommand __0, ref InputNode.ETranslateResult __result)
     {
         if (!TogglePlant.IsActiveFor(__instance._controller))
         {
             return true;
         }
 
-        if (command == ECommand.BeginInteracting)
+        if (__0 == ECommand.BeginInteracting)
         {
             TogglePlant.CancelActive();
             __result = InputNode.ETranslateResult.BlockAll;
             return false;
         }
 
-        if (command == ECommand.EndInteracting)
+        if (__0 == ECommand.EndInteracting)
         {
             // Releasing the key must not abort the planting!!!!!!
             __result = InputNode.ETranslateResult.BlockAll;
@@ -94,13 +95,14 @@ internal static class MoveInputTranslatorAxesPatch
     private const float MovementThreshold = 0.25f;
 
     [HarmonyPrefix]
-    private static void Prefix(MoveInputTranslator __instance, ref float[] axes)
+    private static void Prefix(MoveInputTranslator __instance, ref Il2CppStructArray<float> __0)
     {
         if (!Plugin.CancelOnMovement.Value)
         {
             return;
         }
 
+        Il2CppStructArray<float> axes = __0;
         if (axes == null || axes.Length < 2 || !TogglePlant.IsActiveFor(__instance._controller))
         {
             return;

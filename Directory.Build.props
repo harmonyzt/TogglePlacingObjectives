@@ -1,5 +1,5 @@
 <Project>
   <PropertyGroup>
-    <GameRoot Condition="'$(GameRoot)' == ''">D:\401SPT</GameRoot>
+    <GameRoot Condition="'$(GameRoot)' == ''">D:\500SPT</GameRoot>
   </PropertyGroup>
 </Project>

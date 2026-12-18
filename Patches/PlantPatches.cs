@@ -7,9 +7,9 @@ namespace TogglePlacingObjectives.Patches;
 internal static class IdlePlayerStatePlantPatch
 {
     [HarmonyPostfix]
-    private static void Postfix(IdlePlayerState __instance, bool multitool, float plantTime)
+    private static void Postfix(IdlePlayerState __instance, bool __1, float __2)
     {
-        TogglePlant.Arm(__instance, multitool, plantTime);
+        TogglePlant.Arm(__instance, __1, __2);
     }
 }
 
@@ -41,5 +41,24 @@ internal static class PlantPlayerStatePatches
 
         TogglePlant.CancelActive();
         return false;
+    }
+}
+
+[HarmonyPatch(typeof(GamePlayerOwner), nameof(GamePlayerOwner.ClearInteractionState))]
+internal static class GamePlayerOwnerClearInteractionStatePatch
+{
+    [HarmonyPostfix]
+    private static void Postfix(GamePlayerOwner __instance)
+    {
+        // After a placement finishes the game clears the interaction prompt.
+        // Rebuild it right away so the next available place action shows
+        // without opening and closing the inventory.
+        Player player = __instance.Player;
+        if (player == null || player.PlaceItemZone == null)
+        {
+            return;
+        }
+
+        __instance.InteractionsChangedHandler();
     }
 }
